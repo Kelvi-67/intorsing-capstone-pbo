@@ -136,3 +136,140 @@ class Product:
             return False
         cleaned = sku.strip()
         return len(cleaned) >= 3 and cleaned.replace("-", "").replace("_", "").isalnum()
+
+
+class Customer:
+    """Represents a buyer in Intorsing System."""
+
+    def __init__(self, customer_id: str, name: str, email: str) -> None:
+        if not customer_id or not customer_id.strip():
+            raise ValueError("Customer ID cannot be empty.")
+        if not name or not name.strip():
+            raise ValueError("Customer name cannot be empty.")
+        cleaned_email = email.strip() if isinstance(email, str) else ""
+        if "@" not in cleaned_email or "." not in cleaned_email.split("@")[-1]:
+            raise ValueError("Invalid customer email address.")
+        self.customer_id = customer_id.strip()
+        self.name = name.strip()
+        self.email = cleaned_email
+
+    def to_dict(self) -> dict:
+        return {
+            "customer_id": self.customer_id,
+            "name": self.name,
+            "email": self.email,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Customer":
+        return cls(
+            customer_id=data["customer_id"],
+            name=data["name"],
+            email=data["email"],
+        )
+
+
+class OrderItem:
+    """Represents a line item inside an order."""
+
+    def __init__(self, product: Product, quantity: int) -> None:
+        if not isinstance(product, Product):
+            raise InvalidProductDataError("OrderItem requires a valid Product instance.")
+        if quantity is None or isinstance(quantity, bool) or int(quantity) <= 0:
+            raise InvalidProductDataError("Order item quantity must be greater than zero.")
+        qty = int(quantity)
+        if qty > product.stock:
+            raise InsufficientStockError(
+                sku=product.sku,
+                requested=qty,
+                available=product.stock,
+            )
+        self.product = product
+        self.quantity = qty
+
+    @property
+    def subtotal(self) -> float:
+        return round(self.product.price * self.quantity, 2)
+
+    def to_dict(self) -> dict:
+        return {
+            "sku": self.product.sku,
+            "name": self.product.name,
+            "unit_price": self.product.price,
+            "quantity": self.quantity,
+            "subtotal": self.subtotal,
+        }
+
+
+class Order:
+    """Represents a customer order and handles payment and stock deduction."""
+
+    def __init__(
+        self,
+        order_id: str,
+        customer: Customer,
+        items: list[OrderItem] | None = None,
+        status: str = "PENDING",
+    ) -> None:
+        if not order_id or not order_id.strip():
+            raise ValueError("Order ID cannot be empty.")
+        if not isinstance(customer, Customer):
+            raise ValueError("Order requires a valid Customer instance.")
+        self.order_id = order_id.strip()
+        self.customer = customer
+        self.items: list[OrderItem] = []
+        self.status = status
+        if items:
+            for item in items:
+                self.add_item(item)
+
+    def add_item(self, item: OrderItem) -> None:
+        if not isinstance(item, OrderItem):
+            raise InvalidProductDataError("Only OrderItem instances can be added.")
+        for existing in self.items:
+            if existing.product.sku == item.product.sku:
+                combined_qty = existing.quantity + item.quantity
+                if combined_qty > existing.product.stock:
+                    raise InsufficientStockError(
+                        sku=existing.product.sku,
+                        requested=combined_qty,
+                        available=existing.product.stock,
+                    )
+                existing.quantity = combined_qty
+                return
+        self.items.append(item)
+
+    def calculate_total(self) -> float:
+        return round(sum(item.subtotal for item in self.items), 2)
+
+    def checkout(self, payment_gateway: PaymentGateway) -> bool:
+        if not self.items:
+            raise ValueError("Cannot checkout an empty order.")
+        if not isinstance(payment_gateway, PaymentGateway):
+            raise TypeError("payment_gateway must be an instance of PaymentGateway.")
+
+        for item in self.items:
+            if item.quantity > item.product.stock:
+                raise InsufficientStockError(
+                    sku=item.product.sku,
+                    requested=item.quantity,
+                    available=item.product.stock,
+                )
+
+        total_amount = self.calculate_total()
+        payment_gateway.process_payment(total_amount)
+
+        for item in self.items:
+            item.product.decrease_stock(item.quantity)
+
+        self.status = "PAID"
+        return True
+
+    def to_dict(self) -> dict:
+        return {
+            "order_id": self.order_id,
+            "customer": self.customer.to_dict(),
+            "items": [item.to_dict() for item in self.items],
+            "total": self.calculate_total(),
+            "status": self.status,
+        }
