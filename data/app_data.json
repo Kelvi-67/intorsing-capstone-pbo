@@ -1,0 +1,68 @@
+{
+  "products": [
+    {
+      "sku": "SKU-01",
+      "name": "Keyboard Mechanical",
+      "price": 250000.0,
+      "stock": 8
+    },
+    {
+      "sku": "SKU-02",
+      "name": "Mouse Wireless",
+      "price": 150000.0,
+      "stock": 3
+    }
+  ],
+  "customers": [
+    {
+      "customer_id": "CUST-01",
+      "name": "Kelvi",
+      "email": "kelvi@example.com"
+    },
+    {
+      "customer_id": "CUST-02",
+      "name": "Bradlee",
+      "email": "bradlee@example.com"
+    }
+  ],
+  "orders": [
+    {
+      "order_id": "ORD-001",
+      "customer": {
+        "customer_id": "CUST-01",
+        "name": "Kelvi",
+        "email": "kelvi@example.com"
+      },
+      "items": [
+        {
+          "sku": "SKU-01",
+          "name": "Keyboard Mechanical",
+          "unit_price": 250000.0,
+          "quantity": 2,
+          "subtotal": 500000.0
+        }
+      ],
+      "total": 500000.0,
+      "status": "PAID"
+    },
+    {
+      "order_id": "ORD-003",
+      "customer": {
+        "customer_id": "CUST-02",
+        "name": "Bradlee",
+        "email": "bradlee@example.com"
+      },
+      "items": [
+        {
+          "sku": "SKU-02",
+          "name": "Mouse Wireless",
+          "unit_price": 150000.0,
+          "quantity": 2,
+          "subtotal": 300000.0
+        }
+      ],
+      "total": 300000.0,
+      "status": "PENDING"
+    }
+  ]
+}
